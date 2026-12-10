@@ -31,6 +31,9 @@ echo "--> 正在同步外部自定义插件仓库..."
 [ ! -d "package/custom-apps/rtp2httpd" ] && git clone --depth=1 https://github.com/stackia/rtp2httpd.git package/custom-apps/rtp2httpd || true
 [ ! -d "package/custom-apps/openwrt-honk" ] && git clone --depth=1 https://github.com/kenzok8/openwrt-honk.git package/custom-apps/openwrt-honk || true
 
+# 注意：OpenClash 已由 ImmortalWrt 官方 luci feed 自带 (applications/luci-app-openclash, v0.48.002)，
+# 无需再克隆 vernesong/OpenClash，否则会产生同名包冲突。只需在 full.config 中启用即可。
+
 # 同步 Passwall 官方维护的最权威 Loyalsoldier v2ray-geodata 规则包 (支持 telegram 标签)
 echo "--> 正在同步 Loyalsoldier v2ray-geodata 规则包定义..."
 mkdir -p package/custom-apps/v2ray-geodata
@@ -44,6 +47,10 @@ sed -i -E 's/VERSION:=\$\(GEOIP_VER\)\.\$\(PKG_RELEASE\)/VERSION:=\$\(GEOIP_VER\
 # 5. 注册 custom 本地 Feed
 sed -i -E '/^[[:space:]]*src-link[[:space:]]+custom[[:space:]]+/d' feeds.conf.default
 printf '\nsrc-link custom %s/package/custom-apps\n' "$PWD" >> feeds.conf.default
+
+# 6. 注册 iStore 软件中心 Feed (官方集成方式)
+sed -i -E '/^[[:space:]]*src-git[[:space:]]+istore[[:space:]]+/d' feeds.conf.default
+printf 'src-git istore https://github.com/linkease/istore;main\n' >> feeds.conf.default
 
 echo "--> DIY Part 1 执行完成！feeds.conf.default 配置如下："
 cat feeds.conf.default

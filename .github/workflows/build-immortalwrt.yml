@@ -112,6 +112,17 @@ jobs:
         rm -rf package/feeds/packages/{daed,daede,dae,honk,rtp2httpd,v2ray-geodata}
         rm -rf package/feeds/luci/{luci-app-daed,luci-app-daede,luci-app-dae,luci-app-honk,luci-app-rtp2httpd}
 
+        echo "=================================================="
+        echo "--> 正在按官方集成方式安装 iStore 软件中心..."
+        echo "=================================================="
+        ./scripts/feeds update istore
+        ./scripts/feeds install -d y -p istore luci-app-store
+        if [ ! -e "package/feeds/istore/luci-app-store" ]; then
+          echo "[ERROR] iStore (luci-app-store) 安装失败！" >&2
+          exit 1
+        fi
+        echo "--> iStore 软件中心安装就绪。"
+
     - name: 加载并校验 full.config 编译配置 (Load & Validate full.config)
       run: |
         cd /workdir/openwrt
