@@ -160,10 +160,31 @@ jobs:
           fi
         done
         if [ -n "$MISSING" ]; then
-          echo "[ERROR] 以下关键包未能进入 .config（多为依赖不满足被 defconfig 静默丢弃）：$MISSING" >&2
-          echo "------ 相关符号当前状态 ------" >&2
-          grep -nE "^#? ?CONFIG_PACKAGE_(luci-app-store|luci-lib-taskd|luci-lib-xterm|taskd|tailscale|luci-app-tailscale-community|coreutils-stty)=" .config >&2 || true
-          echo "------ 建议：检查 package/feeds/istore 下依赖链是否齐全 ------" >&2
+          echo "[ERROR] 以下关键包未能进入 .config：$MISSING" >&2
+
+          echo "------ [诊断1] 相关符号在 .config 中的真实状态 ------" >&2
+          for sym in luci-app-store luci-lib-taskd luci-lib-xterm taskd \
+                     curl tar libuci-lua mount-utils coreutils-stty; do
+            printf "  %-20s " "$sym" >&2
+            (grep -E "^CONFIG_PACKAGE_${sym}=|^# CONFIG_PACKAGE_${sym} is not set" .config \
+              || echo "★ 符号根本不存在（包不可见）") >&2
+          done
+
+          echo "------ [诊断2] PACKAGE_luci-app-store 的 Kconfig 定义（depends on / select）------" >&2
+          awk '/^config PACKAGE_luci-app-store$/{f=1} f{print} f&&/^$/{exit}' tmp/.config-package.in >&2 || true
+
+          echo "------ [诊断3] 元数据扫描告警（依赖了树中不存在的包）------" >&2
+          rm -f tmp/.package.mk
+          make tmp/.package.mk 2>&1 | grep -iE "WARNING|does not exist" | head -40 >&2 || true
+
+          echo "------ [诊断4] istore 依赖包在构建树中的位置 ------" >&2
+          for d in luci-app-store luci-lib-taskd luci-lib-xterm taskd tar curl libuci-lua mount-utils; do
+            printf "  %-20s %s\n" "$d" "$(ls -d package/feeds/*/$d package/*/$d 2>/dev/null | head -2 | tr '\n' ' ')" >&2
+          done
+
+          echo "------ [诊断5] istore luci-app-store 的 LUCI_DEPENDS 原文 ------" >&2
+          grep -nE "LUCI_DEPENDS|LUCI_EXTRA_DEPENDS" feeds/istore/luci/luci-app-store/Makefile >&2 || true
+
           exit 1
         fi
         echo "--> 关键插件校验通过：iStore / Tailscale 社区版 / OpenClash 均已进入编译配置。"
