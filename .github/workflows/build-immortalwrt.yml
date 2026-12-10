@@ -104,24 +104,30 @@ jobs:
         ./scripts/feeds update -a
 
         echo "--> 正在剔除 custom-apps 已替代的官方同名冲突包..."
-        rm -rf feeds/packages/net/{daed,daede,dae,honk,rtp2httpd,v2ray-geodata}
-        rm -rf feeds/luci/applications/{luci-app-daed,luci-app-daede,luci-app-dae,luci-app-honk,luci-app-rtp2httpd}
+        rm -rf feeds/packages/net/{rtp2httpd,v2ray-geodata}
+        rm -rf feeds/luci/applications/{luci-app-rtp2httpd}
 
         echo "--> 正在安装 Feeds 软件包..."
         ./scripts/feeds install -a
-        rm -rf package/feeds/packages/{daed,daede,dae,honk,rtp2httpd,v2ray-geodata}
-        rm -rf package/feeds/luci/{luci-app-daed,luci-app-daede,luci-app-dae,luci-app-honk,luci-app-rtp2httpd}
+        rm -rf package/feeds/packages/{rtp2httpd,v2ray-geodata}
+        rm -rf package/feeds/luci/{luci-app-rtp2httpd}
 
         echo "=================================================="
         echo "--> 正在按官方集成方式安装 iStore 软件中心..."
         echo "=================================================="
         ./scripts/feeds update istore
-        ./scripts/feeds install -d y -p istore luci-app-store
-        if [ ! -e "package/feeds/istore/luci-app-store" ]; then
-          echo "[ERROR] iStore (luci-app-store) 安装失败！" >&2
-          exit 1
-        fi
-        echo "--> iStore 软件中心安装就绪。"
+        # 注意：必须把整条依赖链一起安装。
+        #   luci-app-store -> luci-lib-taskd (>=1.0.19) -> luci-lib-xterm + taskd (>=1.0.3)
+        # 只装 luci-app-store 时依赖不满足，make defconfig 会静默丢弃该包，
+        # 构建仍然 success，但固件里没有 iStore。
+        ./scripts/feeds install -d y -p istore luci-app-store luci-lib-taskd taskd luci-lib-xterm
+        for p in luci-app-store luci-lib-taskd taskd luci-lib-xterm; do
+          if [ ! -e "package/feeds/istore/$p" ]; then
+            echo "[ERROR] iStore 组件 $p 安装失败！" >&2
+            exit 1
+          fi
+        done
+        echo "--> iStore 软件中心及完整依赖链安装就绪。"
 
     - name: 加载并校验 full.config 编译配置 (Load & Validate full.config)
       run: |
@@ -142,6 +148,25 @@ jobs:
           echo "[ERROR] 配置非 x86_64 目标架构！" >&2
           exit 1
         fi
+
+        echo "=================================================="
+        echo "--> 正在校验关键插件是否真正进入编译配置..."
+        echo "=================================================="
+        MISSING=""
+        for sym in luci-app-store luci-lib-taskd luci-lib-xterm taskd \
+                   luci-app-tailscale-community tailscale luci-app-openclash; do
+          if ! grep -q "^CONFIG_PACKAGE_${sym}=y" .config; then
+            MISSING="$MISSING $sym"
+          fi
+        done
+        if [ -n "$MISSING" ]; then
+          echo "[ERROR] 以下关键包未能进入 .config（多为依赖不满足被 defconfig 静默丢弃）：$MISSING" >&2
+          echo "------ 相关符号当前状态 ------" >&2
+          grep -nE "^#? ?CONFIG_PACKAGE_(luci-app-store|luci-lib-taskd|luci-lib-xterm|taskd|tailscale|luci-app-tailscale-community|coreutils-stty)=" .config >&2 || true
+          echo "------ 建议：检查 package/feeds/istore 下依赖链是否齐全 ------" >&2
+          exit 1
+        fi
+        echo "--> 关键插件校验通过：iStore / Tailscale 社区版 / OpenClash 均已进入编译配置。"
 
     - name: 执行 DIY Part 2 补丁与系统优化 (Run DIY Part 2)
       run: |
@@ -239,11 +264,12 @@ jobs:
           - **内核版本**：Linux 6.12 LTS (开启 CONFIG_KERNEL_DEBUG_INFO_BTF 原生 BTF)
           - **选用配置**：`full.config` (全量全能版)
           - **核心特性**：
-            - 原生 eBPF Daede / Honk 双引擎按需选用
+            - 预装 iStore 软件中心 + Tailscale 社区版 + OpenClash + AdGuard Home 管理中心
             - 突破 208KB 远古套接字限制，64MB 满血网络栈调优
             - 纯血 Firewall4 (fw4) + Nftables + FullCone NAT1
             - 原生 Linux 内核态 WireGuard
             - 开机网络自适应与 TTYD 免密登录
+            - 默认 LAN 地址 192.168.10.1（br-lan = eth0/eth2/eth3，WAN = eth1）
           - **文件校验**：请比对附件中的 `sha256sums.txt`
         files: |
           ${{ env.FIRMWARE_PATH }}/*
