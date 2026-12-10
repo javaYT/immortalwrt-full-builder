@@ -246,5 +246,5 @@ if invalid:
 else:
     print('[OK] 所有 LuCI 菜单 JSON 格式严格通过校验！')
 "
-
+sed -i 's/# CONFIG_PACKAGE_kmod-tun is not set/CONFIG_PACKAGE_kmod-tun=y/g' .config
 echo "--> DIY Part 2 执行成功！"
