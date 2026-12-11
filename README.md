@@ -16,6 +16,7 @@
 - **异地组网**：Tailscale + LuCI 管理界面（luci-app-tailscale-community）
 - **防火墙**：100% 现代 Firewall4 (fw4) + Nftables + 双向 FullCone NAT1
 - **远程互联**：原生 Linux 内核态 WireGuard (kmod-wireguard)，全速线速转发，与透明代理秋毫无犯
+- **虚拟网卡**：内置内核级 TUN/TAP 驱动 (kmod-tun)，开箱支持 OpenVPN / Tailscale / ZeroTier / Mihomo / sing-box 及容器 TUN 隧道
 - **存储扩展**：集成 FUSE 3 全栈 (`kmod-fuse`, `libfuse3`, `fuse3-utils`)，Docker 容器联动秒变轻 NAS
 - **网口分配**：默认 LAN 地址 `192.168.10.1`，`br-lan` = `eth0` + `eth2` + `eth3`，WAN = `eth1`（DHCP），TTYD 终端免密登录
 
@@ -23,8 +24,7 @@
 
 ## 🚀 如何触发云端编译
 
-1. 进入当前 GitHub 仓库的 **Actions** 页面：
-   `https://github.com/nimo7735/immortalwrt-full-builder/actions`
+1. 进入当前 GitHub 仓库的 **Actions** 页面。
 2. 点击左侧工作流中的 **Build ImmortalWrt Firmware (Full)**。
 3. 点击右侧的 **Run workflow** 按钮，GitHub Actions 将自动分配云端构建机进行全速多核编译！
-4. 编译完成后，固件会自动发布在仓库的 **Releases** 页面供随时下载。
+4. 编译完成后，固件会自动在仓库的 **Releases** 中归档发布。
