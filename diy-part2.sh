@@ -14,13 +14,6 @@ if [ -f "include/version.mk" ]; then
   sed -i -E "s/25\.12-SNAPSHOT/25.12.2/g" include/version.mk 2>/dev/null || true
 fi
 
-# 1.1 将固件默认 LAN 地址由 192.168.1.1 改为 192.168.10.1 (覆盖 base-files 默认 network 配置)
-echo "--> 正在将默认 LAN 地址改写为 192.168.10.1..."
-find package target -type f -path "*/base-files/etc/config/network" 2>/dev/null | while read -r net_cfg; do
-  sed -i -E "s/192\.168\.1\.1/192.168.10.1/g; s/192\.168\.1\.255/192.168.10.255/g" "$net_cfg" 2>/dev/null || true
-  echo "    [+] 已改写 $net_cfg"
-done
-
 # 2. 强化 include/scan.mk 扫描缓存覆盖，强制使用 mv -f 防止特定环境下终端提示卡死
 if [ -f "include/scan.mk" ]; then
   sed -i -E 's/\bmv[[:space:]]+(\$\(TMP_DIR\)\/\.\$\(SCAN_TARGET\)\.tmp)/mv -f \1/g' include/scan.mk 2>/dev/null || true
@@ -137,68 +130,6 @@ fi
 if grep -Eq "^CONFIG_PACKAGE_(luci-app-honk|honk)=y" .config 2>/dev/null; then
   echo "@honk https://down.dllkids.xyz/openwrt-feed/25.12/x86_64/packages.adb" >> files/etc/apk/repositories.d/customfeeds.list
 fi
-
-# 9.5 预置 AdGuard Home 管理中心 (luci-app-adguardhome-lite)
-#     等价于在目标机上执行官方 install.sh，但改为构建期注入 files/ 覆盖层：
-#     开机即可用，无需首次联网安装；AdGuardHome 内核仍按插件设计由面板在线安装。
-echo "=================================================="
-echo "--> 正在预置 AdGuard Home 管理中心 (luci-app-adguardhome-lite)..."
-echo "=================================================="
-AGH_REPO="Ozero-top/luci-app-adguardhome-lite"
-AGH_VERSION="1.3.13-13"
-AGH_TMP="$(mktemp -d /tmp/agh-build.XXXXXX)"
-AGH_OK=0
-AGH_ARCHIVE="$AGH_TMP/src.tar.gz"
-
-for ref in "refs/tags/v$AGH_VERSION" "refs/heads/main"; do
-  for prefix in "" "https://gh-proxy.org" "https://ghfast.top" "https://gh-proxy.com"; do
-    if [ -n "$prefix" ]; then
-      agh_url="$prefix/https://github.com/$AGH_REPO/archive/$ref.tar.gz"
-      agh_label="$prefix"
-    else
-      agh_url="https://github.com/$AGH_REPO/archive/$ref.tar.gz"
-      agh_label="直连"
-    fi
-    echo "--> 下载 AdGuard Home 插件源码 ($ref, $agh_label)..."
-    rm -f "$AGH_ARCHIVE"
-    if curl -fL --connect-timeout 20 --retry 2 -o "$AGH_ARCHIVE" "$agh_url" 2>/dev/null \
-       && tar -tzf "$AGH_ARCHIVE" >/dev/null 2>&1; then
-      AGH_OK=1
-      break
-    fi
-  done
-  if [ "$AGH_OK" = "1" ]; then break; fi
-done
-
-if [ "$AGH_OK" != "1" ]; then
-  echo "[ERROR] AdGuard Home 插件源码下载失败（已尝试直连与 3 个反代）！" >&2
-  exit 1
-fi
-
-tar -xzf "$AGH_ARCHIVE" -C "$AGH_TMP"
-AGH_SRC="$(find "$AGH_TMP" -maxdepth 4 -type d -name 'luci-app-adguardhome-lite' -path '*/src/*' | head -n 1)"
-if [ -z "$AGH_SRC" ] || [ ! -d "$AGH_SRC/root" ]; then
-  echo "[ERROR] 压缩包中未找到 src/luci-app-adguardhome-lite/root 目录！" >&2
-  exit 1
-fi
-
-mkdir -p files/usr/lib/lua/luci files/www
-cp -a "$AGH_SRC/root/." files/ || { echo "[ERROR] 复制 root 文件失败！" >&2; exit 1; }
-cp -a "$AGH_SRC/luasrc/." files/usr/lib/lua/luci/ || { echo "[ERROR] 复制 luasrc 失败！" >&2; exit 1; }
-cp -a "$AGH_SRC/htdocs/." files/www/ || { echo "[ERROR] 复制 htdocs 失败！" >&2; exit 1; }
-
-chmod 0755 files/etc/init.d/adguardhome_lite 2>/dev/null || true
-chmod 0755 files/etc/uci-defaults/50_luci-adguardhome-lite 2>/dev/null || true
-chmod 0755 files/usr/share/adguardhome-lite/*.sh 2>/dev/null || true
-chmod 0644 files/usr/share/adguardhome-lite/AdGuardHome.yaml.template 2>/dev/null || true
-
-printf '%s\n' "$AGH_VERSION" > files/usr/share/adguardhome-lite/install_version
-: > files/usr/share/adguardhome-lite/install_source
-# 内核目录占位，便于面板识别安装路径 /usr/bin/AdGuardHome/AdGuardHome
-mkdir -p files/usr/bin/AdGuardHome
-rm -rf "$AGH_TMP"
-echo "--> AdGuard Home 管理中心预置完成 (版本 $AGH_VERSION)！"
-echo "    提示：AdGuardHome 内核需首次进入 LuCI → 服务 → AdGuard Home 管理中心 → 安装内核。"
 
 # 10. 服务子菜单排序 (按 10 步进递增)
 echo "--> 正在重构服务子菜单顺序 (步进 10)..."
