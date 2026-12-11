@@ -14,6 +14,41 @@ if [ -f "include/version.mk" ]; then
   sed -i -E "s/25\.12-SNAPSHOT/25.12.2/g" include/version.mk 2>/dev/null || true
 fi
 
+# 1.1 默认 LAN 地址 192.168.1.1 -> 192.168.10.1
+#     首次开机由 base-files 的 config_generate 生成 /etc/config/network，在此改写其默认值；
+#     files/etc/uci-defaults/99-custom-settings 中还会再次强制设置，双重保障。
+cfg_gen="package/base-files/files/bin/config_generate"
+if [ -f "$cfg_gen" ]; then
+  sed -i 's/ipad=${ipaddr:-"192\.168\.1\.1"}/ipad=${ipaddr:-"192.168.10.1"}/' "$cfg_gen"
+  if grep -q 'ipad=${ipaddr:-"192.168.10.1"}' "$cfg_gen"; then
+    echo "--> 已将 config_generate 默认 LAN 地址改为 192.168.10.1"
+  else
+    echo "[WARN] config_generate 中未找到默认 LAN 地址写法，将仅依赖 uci-defaults 设置 192.168.10.1" >&2
+  fi
+fi
+
+# 1.2 关键插件门禁：确认目标插件已进入 .config，且已移除的插件不再被选中
+#     (依赖不满足时 make defconfig 会静默丢弃软件包，必须在编译前拦截)
+echo "--> 正在校验关键插件选择状态..."
+gate_fail=0
+for sym in luci-app-openclash luci-app-adguardhome-lite luci-app-tailscale-community tailscale kmod-tun; do
+  if ! grep -q "^CONFIG_PACKAGE_${sym}=y" .config; then
+    echo "[ERROR] 关键包未进入 .config: ${sym}" >&2
+    gate_fail=1
+  fi
+done
+for sym in luci-app-daede daed dae luci-app-honk honk luci-app-lucky lucky; do
+  if grep -q "^CONFIG_PACKAGE_${sym}=[ym]" .config; then
+    echo "[ERROR] 已移除的插件仍被选中: ${sym}" >&2
+    gate_fail=1
+  fi
+done
+if [ "$gate_fail" != "0" ]; then
+  echo "[ERROR] 插件门禁未通过，已停止编译。" >&2
+  exit 1
+fi
+echo "[OK] OpenClash / AdGuard Home / Tailscale 已选中，daede / honk / lucky 已移除。"
+
 # 2. 强化 include/scan.mk 扫描缓存覆盖，强制使用 mv -f 防止特定环境下终端提示卡死
 if [ -f "include/scan.mk" ]; then
   sed -i -E 's/\bmv[[:space:]]+(\$\(TMP_DIR\)\/\.\$\(SCAN_TARGET\)\.tmp)/mv -f \1/g' include/scan.mk 2>/dev/null || true
@@ -34,44 +69,6 @@ if [ -f "include/bpf.mk" ]; then
   endif' include/bpf.mk 2>/dev/null || true
   fi
 fi
-
-# 3.1 修复 daed / dae 源码硬编码 go >= 1.27.0 导致与系统官方内置 go 1.26 工具链冲突
-python3 -c '
-import os
-targets = [
-    ("openwrt-daede/daed/Makefile", "DAED_BUILD_DIR"),
-    ("openwrt-daede/dae/Makefile", "DAE_BUILD_DIR")
-]
-for rel_path, bdir in targets:
-    for base in ["package/custom-apps", "custom-apps", "package/feeds/custom", "feeds/custom"]:
-        mf = os.path.join(base, rel_path)
-        if os.path.exists(mf):
-            try:
-                with open(mf, "r", encoding="utf-8") as f:
-                    content = f.read()
-                target_marker = "\t$(TAR) --strip-components=1"
-                hook = f"\tfind $({bdir}) -type f -name \"go.mod\" -exec sed -i -E '\''s/^go 1\\.[0-9]+(\\.[0-9]+)?/go 1.26/g; /^toolchain /d'\'' {{}} +"
-                if target_marker in content and hook not in content:
-                    lines = content.splitlines(True)
-                    new_lines = []
-                    for line in lines:
-                        new_lines.append(line)
-                        if line.startswith(target_marker):
-                            new_lines.append(hook + "\n")
-                    with open(mf, "w", encoding="utf-8") as f:
-                        f.writelines(new_lines)
-                    print(f"[+] 成功为 {mf} 注入 Go 1.26 自动兼容补丁")
-            except Exception as e:
-                print(f"[!] 注入 {mf} 补丁异常: {e}")
-' 2>/dev/null || true
-
-# 4. 修复 luci-app-daede 与 luci-app-honk 在线热更新脚本，适配带 @tag 仓库标签的 apk 依赖约束
-for upd_sh in package/custom-apps/openwrt-daede/luci-app-daede/root/usr/share/luci-app-daede/update-pkg.sh \
-              package/custom-apps/openwrt-honk/luci-app-honk/root/usr/share/luci-app-honk/update-pkg.sh; do
-  if [ -f "$upd_sh" ]; then
-    sed -i 's/constraint="\$PKG=\$ver"/tag=$(grep -E "^${PKG}@" \/etc\/apk\/world 2>\/dev\/null | head -1 | cut -d"@" -f2); if [ -n "$tag" ]; then constraint="${PKG}@${tag}=${ver}"; else constraint="${PKG}=${ver}"; fi/' "$upd_sh" 2>/dev/null || true
-  fi
-done
 
 # 5. 修复 upstream feeds 中 sms-tool-js 的 JSON 尾随逗号语法错误
 sms_json="feeds/luci/applications/luci-app-sms-tool-js/root/usr/share/luci/menu.d/luci-app-sms-tool-js.json"
@@ -121,14 +118,22 @@ except Exception as e:
 " "$orig_mod_json" "files/usr/share/luci/menu.d/luci-mod-system.json" || true
 fi
 
-# 9. 根据 .config 动态精准生成 customfeeds.list（按需写入 @daed 与 @honk）
-mkdir -p files/etc/apk/repositories.d/
-: > files/etc/apk/repositories.d/customfeeds.list
-if grep -Eq "^CONFIG_PACKAGE_(luci-app-daede|daed)=y" .config 2>/dev/null; then
-  echo "@daed https://down.dllkids.xyz/openwrt-feed/25.12/x86_64/packages.adb" >> files/etc/apk/repositories.d/customfeeds.list
-fi
-if grep -Eq "^CONFIG_PACKAGE_(luci-app-honk|honk)=y" .config 2>/dev/null; then
-  echo "@honk https://down.dllkids.xyz/openwrt-feed/25.12/x86_64/packages.adb" >> files/etc/apk/repositories.d/customfeeds.list
+# 9. 预置 OpenClash Meta (mihomo) 内核，避免首次使用时需要先翻墙才能下载内核
+#    使用 amd64-v1 通用版，兼容所有 x86_64 CPU；下载失败仅告警，可在 OpenClash 面板中在线更新内核
+if grep -q "^CONFIG_PACKAGE_luci-app-openclash=y" .config; then
+  echo "--> 正在预置 OpenClash Meta 内核 (clash-linux-amd64-v1)..."
+  oc_core_url="https://raw.githubusercontent.com/vernesong/OpenClash/core/master/meta/clash-linux-amd64-v1.tar.gz"
+  oc_tmp=$(mktemp -d)
+  if curl -fL --retry 3 --connect-timeout 20 -o "$oc_tmp/core.tar.gz" "$oc_core_url" \
+     && tar -xzf "$oc_tmp/core.tar.gz" -C "$oc_tmp" \
+     && [ -f "$oc_tmp/clash" ]; then
+    mkdir -p files/etc/openclash/core
+    install -m 0755 "$oc_tmp/clash" files/etc/openclash/core/clash_meta
+    echo "    [+] 已写入 files/etc/openclash/core/clash_meta"
+  else
+    echo "[WARN] OpenClash Meta 内核下载失败，固件仍可正常编译；请开机后在 OpenClash 面板中更新内核" >&2
+  fi
+  rm -rf "$oc_tmp"
 fi
 
 # 10. 服务子菜单排序 (按 10 步进递增)
@@ -187,18 +192,8 @@ except Exception as err:
   done < <(find package/ feeds/ -type f -path "$pkg_pattern/root/usr/share/luci/menu.d/$json_name" -print0 2>/dev/null)
 }
 
-# --- 1. daede (order: 10) ---
-update_json_order "luci-app-daede" "*luci-app-daede*" "luci-app-daede.json" "admin/services/daede" 10 ""
-
-# --- 2. honk (order: 20) ---
-update_json_order "luci-app-honk" "*luci-app-honk*" "luci-app-honk.json" "admin/services/honk" 20 ""
-
-# --- 3. lucky (order: 30) ---
-update_json_order "luci-app-lucky" "*luci-app-lucky*" "luci-app-lucky.json" "admin/services/lucky" 30 ""
-if package_selected "luci-app-lucky"; then
-  find package/ feeds/ -type f -path "*luci-app-lucky*" -name "lucky.lua" \
-    -exec sed -i -E 's/_([[:space:]]*\("Lucky"\)),[[:space:]]*-?[0-9]+/_("Lucky"), 30/g' {} + 2>/dev/null || true
-fi
+# --- 1. tailscale (order: 30) ---
+update_json_order "luci-app-tailscale-community" "*luci-app-tailscale-community*" "luci-app-tailscale-community.json" "admin/services/tailscale" 30 ""
 
 # --- 4. rtp2httpd (order: 40) ---
 update_json_order "luci-app-rtp2httpd" "*luci-app-rtp2httpd*" "luci-app-rtp2httpd.json" "admin/services/rtp2httpd" 40 ""

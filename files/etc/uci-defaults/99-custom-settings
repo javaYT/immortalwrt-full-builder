@@ -1,15 +1,16 @@
 #!/bin/sh
 # ==============================================================================
 # 适用平台: ImmortalWrt 25.12.2 正式稳定版 (x86_64 物理机)
-# 作用: 首次开机网络自适应、Firewall4 配置、无密登录、TTYD免密与 apk 源规范
+# 作用: 首次开机固定网口与 LAN 地址、Firewall4 配置、无密登录、TTYD免密与 apk 源规范
 # ==============================================================================
 
-# 1. 网络配置：扫描所有 x86 物理网口 (ethX)
-ETH_DEVS=$(ls -d /sys/class/net/eth* 2>/dev/null | sed 's|.*/||' | sed 's/eth//' | sort -n -u | sed 's/^/eth/')
-if [ -z "$ETH_DEVS" ]; then
-    ETH_DEVS=$(grep -o 'eth[0-9]*' /etc/config/network 2>/dev/null | sed 's/eth//' | sort -n -u | sed 's/^/eth/')
-fi
-ETH_COUNT=$(echo "$ETH_DEVS" | grep -c '^eth')
+# 1. 网络配置：固定网口分配
+#    br-lan = eth0 + eth2 + eth3 (LAN，地址 192.168.10.1/24)
+#    wan    = eth1               (WAN，DHCP)
+LAN_PORTS="eth0 eth2 eth3"
+WAN_DEV="eth1"
+LAN_IPADDR="192.168.10.1"
+LAN_NETMASK="255.255.255.0"
 
 # 彻底清理原有残留的 br-lan device 节点
 while true; do
@@ -18,35 +19,32 @@ while true; do
     uci -q delete network.${OLD_SEC}
 done
 
-if [ "$ETH_COUNT" -ge 2 ]; then
-    # 多网口物理机：最后一个作为 WAN，其余物理网口全部桥接进 br-lan
-    WAN_DEV=$(echo "$ETH_DEVS" | tail -n 1)
-    uci set network.wan.device="$WAN_DEV"
+# 重建标准网桥：固定写入 eth0 / eth2 / eth3（网口暂未就绪时 netifd 会在其出现后自动加入）
+uci set network.br_lan=device
+uci set network.br_lan.name='br-lan'
+uci set network.br_lan.type='bridge'
+uci -q delete network.br_lan.ports
+for dev in $LAN_PORTS; do
+    uci add_list network.br_lan.ports="$dev"
+done
 
-    # 重建标准网桥
-    uci set network.br_lan=device
-    uci set network.br_lan.name='br-lan'
-    uci set network.br_lan.type='bridge'
-    uci -q delete network.br_lan.ports
+# LAN 接口：静态地址 192.168.10.1
+uci set network.lan=interface
+uci set network.lan.device='br-lan'
+uci set network.lan.proto='static'
+uci -q delete network.lan.ipaddr
+uci set network.lan.ipaddr="$LAN_IPADDR"
+uci set network.lan.netmask="$LAN_NETMASK"
 
-    for dev in $ETH_DEVS; do
-        if [ "$dev" != "$WAN_DEV" ]; then
-            uci add_list network.br_lan.ports="$dev"
-        fi
-    done
-
-    uci set network.lan.device='br-lan'
-    uci set network.wan.peerdns='0'
-    uci -q delete network.wan.dns
-    uci add_list network.wan.dns='223.5.5.5'
-    uci add_list network.wan.dns='119.29.29.29'
-    uci -q delete network.wan6
-else
-    # 单网口物理机保底：强制为 LAN，避免断网变砖
-    uci set network.lan.device='eth0'
-    uci -q delete network.wan
-    uci -q delete network.wan6
-fi
+# WAN 接口：eth1，DHCP 获取地址，DNS 使用国内公共 DNS
+uci set network.wan=interface
+uci set network.wan.device="$WAN_DEV"
+uci set network.wan.proto='dhcp'
+uci set network.wan.peerdns='0'
+uci -q delete network.wan.dns
+uci add_list network.wan.dns='223.5.5.5'
+uci add_list network.wan.dns='119.29.29.29'
+uci -q delete network.wan6
 uci commit network
 
 # 2. 防火墙配置：适配 25.12 Firewall4 (nftables)
