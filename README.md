@@ -32,6 +32,9 @@
 
 ## 📢 更新日志
 
+### 2026-12-13
+- **新增 OpenList 自动上传与历史旧文件清理**：工作流集成 .github/scripts/upload_openlist.py（支持 >10MB 分片上传），每次云端编译后自动将最新固件上传至 OpenList 目录并清理历史旧文件，始终保留最新固件。
+
 ### 2026-12-12
 - **彻底移除 Lucky 与 rtp2httpd**：从 `full.config`、构建脚本（`diy-part1.sh` / `diy-part2.sh`）及工作流（`.github/workflows/build-immortalwrt.yml`）中全面剔除 `lucky`（`luci-app-lucky` / `luci-i18n-lucky-zh-cn`）与 `rtp2httpd`（`luci-app-rtp2httpd`），保持固件更加轻量纯净。
 - **清理无效历史残留配置**：移除 `full.config` 中未启用的 Passwall 历史子项、`luci-app-iptv-seven-days`（含 `CONFIG_OVERRIDE_PKGS` 覆盖项）及 `CONFIG_WEECHAT_ZSTD` 等死配置。
