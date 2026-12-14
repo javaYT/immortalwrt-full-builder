@@ -26,8 +26,6 @@ fi
 
 # 4. 克隆外部独立维护的自定义插件仓库
 echo "--> 正在同步外部自定义插件仓库..."
-[ ! -d "package/custom-apps/rtp2httpd" ] && git clone --depth=1 https://github.com/stackia/rtp2httpd.git package/custom-apps/rtp2httpd || true
-
 # 4.1 AdGuard Home 管理中心 (Ozero-top/luci-app-adguardhome-lite)
 #     与官方一键脚本 install.sh 同源，但改为编译成正式 apk 包装入固件，开机即用。
 #     优先使用最新 Release 标签（与 install.sh 默认行为一致），获取失败时回退 main 分支。

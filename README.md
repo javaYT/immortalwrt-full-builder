@@ -28,3 +28,15 @@
 2. 点击左侧工作流中的 **Build ImmortalWrt Firmware (Full)**。
 3. 点击右侧的 **Run workflow** 按钮，GitHub Actions 将自动分配云端构建机进行全速多核编译！
 4. 编译完成后，固件会自动在仓库的 **Releases** 中归档发布。
+
+---
+
+## 📢 更新日志
+
+### 2026-12-13
+- **新增 OpenList 自动上传与历史旧文件清理**：工作流集成 .github/scripts/upload_openlist.py（支持 >10MB 分片上传），每次云端编译后自动将最新固件上传至 OpenList 目录并清理历史旧文件，始终保留最新固件。
+
+### 2026-12-12
+- **彻底移除 Lucky 与 rtp2httpd**：从 `full.config`、构建脚本（`diy-part1.sh` / `diy-part2.sh`）及工作流（`.github/workflows/build-immortalwrt.yml`）中全面剔除 `lucky`（`luci-app-lucky` / `luci-i18n-lucky-zh-cn`）与 `rtp2httpd`（`luci-app-rtp2httpd`），保持固件更加轻量纯净。
+- **清理无效历史残留配置**：移除 `full.config` 中未启用的 Passwall 历史子项、`luci-app-iptv-seven-days`（含 `CONFIG_OVERRIDE_PKGS` 覆盖项）及 `CONFIG_WEECHAT_ZSTD` 等死配置。
+- **重构服务菜单排序**：清理已移除插件对应的菜单处理逻辑，并将 `diy-part2.sh` 中 LuCI「服务」子菜单权重统一调整为连续步进排序（`Daede 10` → `Honk 20` → `UPnP 30` → `Docker 40`）。
