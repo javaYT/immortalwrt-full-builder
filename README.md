@@ -33,6 +33,9 @@
 
 ## 📢 更新日志
 
+### 2026-12-16
+- **移除 OpenList 自动上传**：之前的工作流在上传步骤因缺少 `OPENLIST_URL` / `OPENLIST_USER` / `OPENLIST_PASS` 三个 secrets 会直接以退出码 1 失败，导致整次构建被标记为失败（其实固件已正常编译并发布到 Releases）。现已从工作流彻底移除该步骤及 `upload_openlist` 手动触发选项，并删除已无用的 `.github/scripts/upload_openlist.py`。
+
 ### 2026-12-13
 - **新增 OpenList 自动上传与历史旧文件清理**：工作流集成 .github/scripts/upload_openlist.py（支持 >10MB 分片上传），每次云端编译后自动将最新固件上传至 OpenList 目录并清理历史旧文件，始终保留最新固件。
 
