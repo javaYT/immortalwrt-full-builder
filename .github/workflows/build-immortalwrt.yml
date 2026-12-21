@@ -237,7 +237,7 @@ jobs:
             - 原生 eBPF Daede / Honk 双引擎按需选用
             - 突破 208KB 远古套接字限制，64MB 满血网络栈调优
             - 纯血 Firewall4 (fw4) + Nftables + FullCone NAT1
-            - 原生 Linux 内核态 WireGuard
+            - 原生 Tailscale 异地组网 (已移除 WireGuard 及其单独依赖)
             - 开机网络自适应与 TTYD 免密登录
           - **文件校验**：请比对附件中的 `sha256sums.txt`
         files: |
