@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 env:
   REPO_URL: https://github.com/immortalwrt/immortalwrt.git
@@ -261,4 +262,49 @@ jobs:
       with:
         name: ${{ env.RELEASE_TAG }}
         path: ${{ env.FIRMWARE_PATH }}/*
-        retention-days: 14
+        retention-days: 1
+
+    - name: 自动清理历史旧 Actions 记录与产物 (Clean Older Runs & Artifacts)
+      if: steps.organize.outputs.status == 'success'
+      continue-on-error: true
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const { owner, repo } = context.repo;
+          const currentRunId = context.runId;
+
+          const artifacts = await github.paginate(github.rest.actions.listArtifactsForRepo, {
+            owner,
+            repo,
+            per_page: 100
+          });
+          let deletedArtifacts = 0;
+          for (const a of artifacts) {
+            if (a.expired || (a.workflow_run && a.workflow_run.id === currentRunId)) continue;
+            try {
+              await github.rest.actions.deleteArtifact({ owner, repo, artifact_id: a.id });
+              deletedArtifacts++;
+              core.info(`Deleted old artifact: ${a.name} (id=${a.id})`);
+            } catch (err) {
+              core.warning(`Failed to delete artifact ${a.id}: ${err.message}`);
+            }
+          }
+
+          const runs = await github.paginate(github.rest.actions.listWorkflowRunsForRepo, {
+            owner,
+            repo,
+            per_page: 100
+          });
+          let deletedRuns = 0;
+          for (const r of runs) {
+            if (r.id === currentRunId || r.status !== 'completed') continue;
+            try {
+              await github.rest.actions.deleteWorkflowRun({ owner, repo, run_id: r.id });
+              deletedRuns++;
+              core.info(`Deleted old run: #${r.run_number} ${r.name} (id=${r.id})`);
+            } catch (err) {
+              core.warning(`Failed to delete run ${r.id}: ${err.message}`);
+            }
+          }
+
+          core.info(`Cleanup done: ${deletedArtifacts} old artifact(s) and ${deletedRuns} old run(s) deleted.`);

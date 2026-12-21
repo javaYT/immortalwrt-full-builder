@@ -33,6 +33,10 @@
 
 ## 📢 更新日志
 
+### 2026-12-21
+- **同步上游 main (`77b1441`)**：合并上游新增的 `自动清理历史旧 Actions 记录与产物 (Clean Older Runs & Artifacts)` 步骤（`actions/github-script@v7`，构建成功后清理历史已完成的 workflow run 与 artifact，`continue-on-error: true` 不影响构建结果），并授予工作流 `actions: write` 权限；Actions Artifact 保留期按上游统一调整为 **1 天**（固件永久保留在 Releases 中）。
+- **保持自有定制不变**：继续沿用本仓库的无 OpenList 上传版本（未恢复上游同一文件中的 OpenList 上传步骤及 `upload_openlist` 手动触发选项），其余插件（OpenClash / AdGuard Home 管理中心 / Tailscale 社区版）、网口与 LAN 配置均未变动。
+
 ### 2026-12-16
 - **移除 OpenList 自动上传**：之前的工作流在上传步骤因缺少 `OPENLIST_URL` / `OPENLIST_USER` / `OPENLIST_PASS` 三个 secrets 会直接以退出码 1 失败，导致整次构建被标记为失败（其实固件已正常编译并发布到 Releases）。现已从工作流彻底移除该步骤及 `upload_openlist` 手动触发选项，并删除已无用的 `.github/scripts/upload_openlist.py`。
 
