@@ -96,6 +96,43 @@ if [ -d "$GITHUB_WORKSPACE/files" ]; then
   chmod 0755 files/usr/libexec/package-manager-call files/etc/uci-defaults/* 2>/dev/null || true
 fi
 
+# 7.1 概览「端口状态」显示协商速率
+#     上游 29_ports.js 仅在 speed > 0 且 duplex 已知时才显示速率；部分网卡
+#     /sys/class/net/<if>/duplex 为 unknown 或缺失，导致卡片只显示「已连接」。
+#     放宽为 speed > 0 即显示协商速率，双工仅在已知时附加 (H) 标记与提示。
+echo "--> 正在注入端口状态协商速率显示补丁..."
+port_status_js=$(find feeds/ package/ -type f -path "*/luci-mod-status/htdocs/luci-static/resources/view/status/include/29_ports.js" 2>/dev/null | head -n 1)
+if [ -z "$port_status_js" ] || [ ! -f "$port_status_js" ]; then
+  echo "[ERROR] 未找到 LuCI 端口状态视图 (luci-mod-status/.../29_ports.js)" >&2
+  exit 1
+fi
+python3 - "$port_status_js" <<'PY'
+import sys
+
+path = sys.argv[1]
+with open(path, 'r', encoding='utf-8') as f:
+    text = f.read()
+
+old_cond = "if ((speed > 0) && duplex) {"
+new_cond = "if (speed > 0) {"
+old_title = "E('span', { 'title': _('Speed: %d Mbit/s, Duplex: %s').format(speed, duplex) })"
+new_title = "E('span', { 'title': _('Speed: %d Mbit/s, Duplex: %s').format(speed, duplex || _('unknown')) })"
+
+if old_cond in text:
+    text = text.replace(old_cond, new_cond, 1)
+if old_title in text:
+    text = text.replace(old_title, new_title, 1)
+
+if new_cond not in text or new_title not in text:
+    sys.stderr.write("[ERROR] 端口状态补丁未命中: 上游 29_ports.js 结构已变化\n")
+    sys.exit(1)
+
+with open(path, 'w', encoding='utf-8') as f:
+    f.write(text)
+
+print(f"[OK] 端口状态协商速率补丁已生效: {path}")
+PY
+
 # 8. 动态从 feeds 提取原版 luci-mod-system.json，剔除 plugins 并写入 files/ 覆盖层
 orig_mod_json=$(find feeds/ -type f -path "*/luci-mod-system/root/usr/share/luci/menu.d/luci-mod-system.json" 2>/dev/null | head -n 1)
 if [ -n "$orig_mod_json" ] && [ -f "$orig_mod_json" ]; then
