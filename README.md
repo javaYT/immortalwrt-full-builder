@@ -13,9 +13,8 @@
 - **网络调优**：套接字收发缓冲跃升至 64MB (`99-custom-network-tuning.conf`)，突破 BDP 物理限制，单连接理论吞吐暴增 315 倍
 - **透明代理**：OpenClash（ImmortalWrt 官方 luci feed，预置 Meta 内核，开机即可导入订阅）
 - **广告过滤**：AdGuard Home 管理中心（Ozero-top/luci-app-adguardhome-lite，AdGuardHome 内核首次在面板中一键安装）
-- **异地组网**：Tailscale + LuCI 管理界面（luci-app-tailscale-community）
 - **防火墙**：100% 现代 Firewall4 (fw4) + Nftables + 双向 FullCone NAT1
-- **远程互联**：原生 Linux 内核态 WireGuard (kmod-wireguard)，全速线速转发，与透明代理秋毫无犯
+- **远程互联**：原生 Tailscale (`tailscale` + `luci-app-tailscale-community`)，已移除 WireGuard 及其单独依赖
 - **虚拟网卡**：内置内核级 TUN/TAP 驱动 (kmod-tun)，开箱支持 OpenVPN / Tailscale / ZeroTier / Mihomo / sing-box 及容器 TUN 隧道
 - **存储扩展**：集成 FUSE 3 全栈 (`kmod-fuse`, `libfuse3`, `fuse3-utils`)，Docker 容器联动秒变轻 NAS
 - **网口分配**：默认 LAN 地址 `192.168.10.1`，`br-lan` = `eth0` + `eth2` + `eth3`，WAN = `eth1`（DHCP），TTYD 终端免密登录
@@ -37,7 +36,7 @@
 - **同步上游 main (`f6b4764`)**：上游新增 5 个提交，本仓库已合并并解决冲突。
   - **已采纳**：`diy-part2.sh` 的 LuCI 服务菜单排序改为严格断言模式（菜单键未命中、JSON 解析失败、排序未生效或找不到菜单文件时直接报错退出，不再静默跳过）；保留本仓库的菜单顺序（Tailscale 10 → UPnP 20 → Dockerman 30）。
   - **已一致**：上游在 `full.config` 中启用 `tailscale` 与 `luci-app-tailscale-community`，与本仓库既有定制一致。
-  - **暂未采纳（待评估）**：上游移除 WireGuard 及其独占依赖（`kmod-wireguard`、`wireguard-tools`、`luci-proto-wireguard`、`rpcd-mod-wireguard`、`resolveip`、`kmod-crypto-kpp`、`kmod-crypto-lib-*`、`kmod-udptunnel4/6`），本仓库当前保持 WireGuard 与 Tailscale 共存。
+  - **已采纳（按需精简）**：本仓库远程互联使用 Tailscale，已按上游移除 WireGuard 及其独占依赖（`kmod-wireguard`、`wireguard-tools`、`luci-proto-wireguard`、`rpcd-mod-wireguard`、`resolveip`、`kmod-crypto-kpp`、`kmod-crypto-lib-*`、`kmod-udptunnel4/6`），并同步更新 Release 说明与 README。
 - **保持自有定制不变**：OpenClash（预置 Meta 内核）、AdGuard Home 管理中心、Tailscale 社区版、LAN `192.168.10.1` 与网口分配（`br-lan` = eth0/eth2/eth3，WAN = eth1）均未变动。
 
 ### 2026-12-21
