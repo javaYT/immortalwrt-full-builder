@@ -151,6 +151,7 @@ update_json_order() {
   local order_val="$5"
   local rename_title="$6"
   local found=0
+  local updated=0
 
   if ! package_selected "$config_symbol"; then
     return 0
@@ -168,28 +169,43 @@ target_key = sys.argv[2]
 order = int(sys.argv[3])
 rename = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] != '' else None
 
-try:
-    with open(path, 'r', encoding='utf-8') as f:
-        data = json.load(f)
+with open(path, 'r', encoding='utf-8') as f:
+    data = json.load(f)
 
-    modified = False
-    for k, v in list(data.items()):
-        if isinstance(v, dict):
-            if k == target_key or k.endswith('/' + target_key.split('/')[-1]):
-                v['order'] = order
-                if rename:
-                    v['title'] = rename
-                modified = True
+matched_keys = [
+    k for k, v in data.items()
+    if isinstance(v, dict) and k == target_key
+]
+if not matched_keys:
+    raise SystemExit(f'[ERROR] 菜单键未命中: {target_key} in {path}')
 
-    if modified:
-        output = json.dumps(data, indent=4, ensure_ascii=False)
-        with open(path, 'w', encoding='utf-8') as f:
-            f.write(output)
-except Exception as err:
-    print(f'[WARN] 菜单排序处理跳过: {path} -> {err}', file=sys.stderr)
-" "$file" "$menu_key" "$order_val" "$rename_title" || true
+for k in matched_keys:
+    data[k]['order'] = order
+    if rename:
+        data[k]['title'] = rename
+
+with open(path, 'w', encoding='utf-8') as f:
+    json.dump(data, f, indent=4, ensure_ascii=False)
+
+with open(path, 'r', encoding='utf-8') as f:
+    verify = json.load(f)
+
+for k in matched_keys:
+    if verify.get(k, {}).get('order') != order:
+        raise SystemExit(f'[ERROR] 菜单排序断言失败: {k} order != {order} in {path}')
+    if rename and verify.get(k, {}).get('title') != rename:
+        raise SystemExit(f'[ERROR] 菜单标题断言失败: {k} title != {rename} in {path}')
+
+print(f'[OK] 菜单排序已生效: {path} -> {matched_keys} (order={order})')
+" "$file" "$menu_key" "$order_val" "$rename_title"
+    updated=1
 
   done < <(find package/ feeds/ -type f -path "$pkg_pattern/root/usr/share/luci/menu.d/$json_name" -print0 2>/dev/null)
+
+  if [ "$found" -eq 0 ] || [ "$updated" -eq 0 ]; then
+    echo "[ERROR] 未找到或未更新菜单文件: $config_symbol ($pkg_pattern/.../$json_name -> $menu_key)" >&2
+    exit 1
+  fi
 }
 
 # --- 1. tailscale (order: 10) ---

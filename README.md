@@ -33,6 +33,13 @@
 
 ## 📢 更新日志
 
+### 2026-12-22
+- **同步上游 main (`f6b4764`)**：上游新增 5 个提交，本仓库已合并并解决冲突。
+  - **已采纳**：`diy-part2.sh` 的 LuCI 服务菜单排序改为严格断言模式（菜单键未命中、JSON 解析失败、排序未生效或找不到菜单文件时直接报错退出，不再静默跳过）；保留本仓库的菜单顺序（Tailscale 10 → UPnP 20 → Dockerman 30）。
+  - **已一致**：上游在 `full.config` 中启用 `tailscale` 与 `luci-app-tailscale-community`，与本仓库既有定制一致。
+  - **暂未采纳（待评估）**：上游移除 WireGuard 及其独占依赖（`kmod-wireguard`、`wireguard-tools`、`luci-proto-wireguard`、`rpcd-mod-wireguard`、`resolveip`、`kmod-crypto-kpp`、`kmod-crypto-lib-*`、`kmod-udptunnel4/6`），本仓库当前保持 WireGuard 与 Tailscale 共存。
+- **保持自有定制不变**：OpenClash（预置 Meta 内核）、AdGuard Home 管理中心、Tailscale 社区版、LAN `192.168.10.1` 与网口分配（`br-lan` = eth0/eth2/eth3，WAN = eth1）均未变动。
+
 ### 2026-12-21
 - **同步上游 main (`77b1441`)**：合并上游新增的 `自动清理历史旧 Actions 记录与产物 (Clean Older Runs & Artifacts)` 步骤（`actions/github-script@v7`，构建成功后清理历史已完成的 workflow run 与 artifact，`continue-on-error: true` 不影响构建结果），并授予工作流 `actions: write` 权限；Actions Artifact 保留期按上游统一调整为 **1 天**（固件永久保留在 Releases 中）。
 - **保持自有定制不变**：继续沿用本仓库的无 OpenList 上传版本（未恢复上游同一文件中的 OpenList 上传步骤及 `upload_openlist` 手动触发选项），其余插件（OpenClash / AdGuard Home 管理中心 / Tailscale 社区版）、网口与 LAN 配置均未变动。
