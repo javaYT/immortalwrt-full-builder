@@ -234,7 +234,7 @@ jobs:
             - 突破 208KB 远古套接字限制，64MB 满血网络栈调优
             - 纯血 Firewall4 (fw4) + Nftables + FullCone NAT1
             - 原生 Tailscale 异地组网 (已移除 WireGuard 及其单独依赖)
-            - 默认 LAN 地址 192.168.10.1（br-lan = eth0/eth2/eth3，WAN = eth1）
+            - 默认 LAN 地址 192.168.10.1（LAN = eth0，WAN = eth1）
             - TTYD 免密登录
           - **文件校验**：请比对附件中的 `sha256sums.txt`
         files: |

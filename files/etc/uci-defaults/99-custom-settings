@@ -5,9 +5,9 @@
 # ==============================================================================
 
 # 1. 网络配置：固定网口分配
-#    br-lan = eth0 + eth2 + eth3 (LAN，地址 192.168.10.1/24)
-#    wan    = eth1               (WAN，DHCP)
-LAN_PORTS="eth0 eth2 eth3"
+#    lan = eth0 (LAN，地址 192.168.10.1/24；PVE 侧已完成网桥，固件内不再自建网桥)
+#    wan = eth1 (WAN，DHCP)
+LAN_DEV="eth0"
 WAN_DEV="eth1"
 LAN_IPADDR="192.168.10.1"
 LAN_NETMASK="255.255.255.0"
@@ -19,18 +19,9 @@ while true; do
     uci -q delete network.${OLD_SEC}
 done
 
-# 重建标准网桥：固定写入 eth0 / eth2 / eth3（网口暂未就绪时 netifd 会在其出现后自动加入）
-uci set network.br_lan=device
-uci set network.br_lan.name='br-lan'
-uci set network.br_lan.type='bridge'
-uci -q delete network.br_lan.ports
-for dev in $LAN_PORTS; do
-    uci add_list network.br_lan.ports="$dev"
-done
-
-# LAN 接口：静态地址 192.168.10.1
+# LAN 接口：eth0 直连（不建网桥），静态地址 192.168.10.1
 uci set network.lan=interface
-uci set network.lan.device='br-lan'
+uci set network.lan.device="$LAN_DEV"
 uci set network.lan.proto='static'
 uci -q delete network.lan.ipaddr
 uci set network.lan.ipaddr="$LAN_IPADDR"

@@ -17,7 +17,7 @@
 - **远程互联**：原生 Tailscale (`tailscale` + `luci-app-tailscale-community`)，已移除 WireGuard 及其单独依赖
 - **虚拟网卡**：内置内核级 TUN/TAP 驱动 (kmod-tun)，开箱支持 OpenVPN / Tailscale / ZeroTier / Mihomo / sing-box 及容器 TUN 隧道
 - **存储扩展**：集成 FUSE 3 全栈 (`kmod-fuse`, `libfuse3`, `fuse3-utils`)，Docker 容器联动秒变轻 NAS
-- **网口分配**：默认 LAN 地址 `192.168.10.1`，`br-lan` = `eth0` + `eth2` + `eth3`，WAN = `eth1`（DHCP），TTYD 终端免密登录
+- **网口分配**：默认 LAN 地址 `192.168.10.1`，LAN = `eth0`，WAN = `eth1`（DHCP），TTYD 终端免密登录
 
 ---
 
